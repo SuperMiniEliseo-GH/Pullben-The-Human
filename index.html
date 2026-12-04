@@ -9,7 +9,6 @@
       box-sizing: border-box;
       user-select: none;
       -webkit-user-select: none;
-      -webkit-touch-callout: none;
       -webkit-tap-highlight-color: transparent;
     }
 
@@ -18,7 +17,7 @@
       padding: 0;
       background-color: #07090e;
       color: #ffffff;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -26,7 +25,6 @@
       min-height: 100dvh;
       width: 100%;
       overflow: hidden;
-      overscroll-behavior: none;
       touch-action: none;
     }
 
@@ -38,7 +36,6 @@
       background: #000000;
       border: 4px solid #2b3245;
       border-radius: 12px;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.9), 0 0 28px rgba(0, 140, 255, 0.25);
       overflow: hidden;
       touch-action: none;
     }
@@ -48,7 +45,6 @@
       width: 100%;
       height: 100%;
       image-rendering: pixelated;
-      image-rendering: crisp-edges;
       touch-action: none;
     }
 
@@ -59,11 +55,10 @@
       z-index: 20;
       display: flex;
       gap: 8px;
-      align-items: center;
     }
 
     .tool-btn {
-      background: rgba(12, 16, 28, 0.85);
+      background: rgba(12, 16, 28, 0.88);
       color: #ffea00;
       border: 2px solid #ffea00;
       border-radius: 6px;
@@ -71,22 +66,14 @@
       font-family: inherit;
       font-size: 10px;
       font-weight: 800;
-      letter-spacing: 0.5px;
       cursor: pointer;
-      box-shadow: 0 3px 0 #000;
-      touch-action: manipulation;
-    }
-
-    .tool-btn:active {
-      transform: translateY(2px);
-      box-shadow: 0 1px 0 #000;
     }
 
     #controls-overlay {
       position: absolute;
-      bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-      left: 18px;
-      right: 18px;
+      bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+      left: 14px;
+      right: 14px;
       z-index: 15;
       display: none;
       justify-content: space-between;
@@ -100,85 +87,61 @@
 
     .touch-group {
       display: flex;
-      gap: 10px;
-      align-items: center;
+      gap: 8px;
       pointer-events: auto;
     }
 
     .dpad-btn {
-      width: 58px;
-      height: 58px;
-      border-radius: 12px;
-      background: rgba(10, 15, 30, 0.78);
-      border: 3px solid rgba(255, 255, 255, 0.75);
+      width: 54px;
+      height: 54px;
+      border-radius: 10px;
+      background: rgba(10, 15, 30, 0.82);
+      border: 2px solid #ffffff;
       color: #ffffff;
       font-family: inherit;
-      font-size: 18px;
+      font-size: 16px;
       font-weight: 900;
       display: flex;
       align-items: center;
       justify-content: center;
-      box-shadow: 0 4px 0 rgba(0, 0, 0, 0.85);
-      touch-action: none;
-    }
-
-    .dpad-btn.active, .dpad-btn:active {
-      background: rgba(255, 234, 0, 0.88);
-      color: #000000;
-      border-color: #ffffff;
-      transform: translateY(2px);
     }
 
     #btn-autorun {
       width: auto;
-      padding: 0 12px;
-      height: 58px;
+      padding: 0 10px;
       font-size: 9px;
-      letter-spacing: 0.5px;
     }
 
     #btn-autorun.on {
-      background: rgba(46, 204, 113, 0.88);
+      background: rgba(46, 204, 113, 0.9);
       color: #000000;
-      border-color: #ffffff;
     }
 
     #btn-jump {
-      padding: 16px 26px;
-      min-width: 140px;
-      height: 66px;
-      border-radius: 14px;
-      background: rgba(255, 234, 0, 0.92);
-      border: 4px solid #000000;
-      outline: 3px solid #ffffff;
+      padding: 14px 22px;
+      min-width: 128px;
+      height: 60px;
+      border-radius: 12px;
+      background: #ffea00;
+      border: 3px solid #000000;
       color: #000000;
       font-family: inherit;
-      font-size: 15px;
+      font-size: 14px;
       font-weight: 900;
-      letter-spacing: 1px;
       cursor: pointer;
-      box-shadow: 0 5px 0 #000000;
       pointer-events: auto;
-      touch-action: none;
-    }
-
-    #btn-jump.active, #btn-jump:active {
-      background: #ffffff;
-      transform: translateY(3px);
-      box-shadow: 0 2px 0 #000000;
     }
 
     #pc-hints {
       position: absolute;
-      bottom: 14px;
-      left: 16px;
-      right: 16px;
+      bottom: 12px;
+      left: 14px;
+      right: 14px;
       z-index: 15;
       display: none;
       justify-content: space-between;
-      align-items: center;
       pointer-events: none;
-      gap: 10px;
+      gap: 8px;
       flex-wrap: wrap;
     }
 
@@ -190,5 +153,355 @@
       display: flex;
       gap: 6px;
       align-items: center;
-      background: rgba(8, 12, 24, 0.76);
-      border: 2px solid rgba(255, 255, 255, 0.
+      background: rgba(8, 12, 24, 0.8);
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 10px;
+      font-weight: 800;
+    }
+
+    .key-cap {
+      padding: 3px 6px;
+      border-radius: 4px;
+      background: #1b2236;
+      border: 1px solid #8fa0c8;
+      color: #ffffff;
+    }
+
+    .key-cap.pressed {
+      background: #ffea00;
+      color: #000000;
+    }
+
+    @media (max-width: 768px) {
+      #game-wrapper {
+        border-width: 2px;
+        border-radius: 0;
+        max-width: 100vw;
+        width: 100vw;
+        aspect-ratio: auto;
+        height: 100dvh;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-wrapper">
+    <canvas id="gameCanvas"></canvas>
+
+    <div id="top-tools">
+      <button id="btn-platform" class="tool-btn">MODO: AUTO</button>
+      <button id="btn-sound" class="tool-btn">SFX: ON</button>
+      <button id="btn-restart" class="tool-btn">REINICIAR</button>
+    </div>
+
+    <div id="controls-overlay">
+      <div class="touch-group">
+        <button id="btn-left" class="dpad-btn">◀</button>
+        <button id="btn-right" class="dpad-btn">▶</button>
+        <button id="btn-autorun" class="dpad-btn on">AUTO: ON</button>
+      </div>
+      <button id="btn-jump">SALTAR</button>
+    </div>
+
+    <div id="pc-hints">
+      <div class="key-cluster">
+        <span id="cap-w" class="key-cap">W</span>
+        <span id="cap-a" class="key-cap">A</span>
+        <span id="cap-s" class="key-cap">S</span>
+        <span id="cap-d" class="key-cap">D</span>
+        <span>MOVER / SALTAR</span>
+      </div>
+      <div class="key-cluster">
+        <span id="cap-shift" class="key-cap">SHIFT</span>
+        <span>TURBO</span>
+        <span id="cap-space" class="key-cap">ESPACIO</span>
+        <span>SALTAR</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const wrapper = document.getElementById("game-wrapper");
+      const canvas = document.getElementById("gameCanvas");
+      const ctx = canvas ? canvas.getContext("2d") : null;
+      if (!canvas || !ctx) return;
+
+      const LOGICAL_WIDTH = 960;
+      const LOGICAL_HEIGHT = 540;
+      const GROUND_Y = 434;
+      const CAR_TYPES = ["yellow", "white", "red", "blue"];
+
+      let dprScale = 1;
+      let viewWidth = LOGICAL_WIDTH;
+      let viewHeight = LOGICAL_HEIGHT;
+      let renderScale = 1;
+      let offsetX = 0;
+      let offsetY = 0;
+
+      function updateDPIAndLayout() {
+        const rect = wrapper.getBoundingClientRect();
+        const cssW = Math.max(320, rect.width || window.innerWidth || LOGICAL_WIDTH);
+        const cssH = Math.max(200, rect.height || window.innerHeight || LOGICAL_HEIGHT);
+        dprScale = Math.min(Math.max(window.devicePixelRatio || 1, 1), 3);
+
+        canvas.width = Math.max(1, Math.round(cssW * dprScale));
+        canvas.height = Math.max(1, Math.round(cssH * dprScale));
+
+        ctx.setTransform(dprScale, 0, 0, dprScale, 0, 0);
+        ctx.imageSmoothingEnabled = false;
+
+        viewWidth = cssW;
+        viewHeight = cssH;
+
+        const scaleX = viewWidth / LOGICAL_WIDTH;
+        const scaleY = viewHeight / LOGICAL_HEIGHT;
+        renderScale = Math.max(0.1, Math.min(scaleX, scaleY));
+        offsetX = (viewWidth - LOGICAL_WIDTH * renderScale) * 0.5;
+        offsetY = (viewHeight - LOGICAL_HEIGHT * renderScale) * 0.5;
+      }
+
+      updateDPIAndLayout();
+      window.addEventListener("resize", updateDPIAndLayout);
+      window.addEventListener("orientationchange", () => setTimeout(updateDPIAndLayout, 120));
+
+      function detectMobileDevice() {
+        const coarse = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+        const small = window.innerWidth <= 820 || window.innerHeight <= 520;
+        const ua = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "");
+        return Boolean(ua || (coarse && small));
+      }
+
+      let deviceMode = "AUTO";
+      let isMobileUI = detectMobileDevice();
+
+      const controlsOverlay = document.getElementById("controls-overlay");
+      const pcHints = document.getElementById("pc-hints");
+      const btnPlatform = document.getElementById("btn-platform");
+
+      const state = {
+        phase: "STUDIO",
+        phaseTimer: 0,
+        blinkTimer: 0,
+        bgScroll: 0,
+        score: 0,
+        timeElapsed: 0,
+        carsAvoided: 0,
+        goalCars: 15,
+        lives: 3,
+        autoRun: true,
+        player: {
+          x: 155,
+          y: GROUND_Y,
+          vy: 0,
+          grounded: true,
+          crouching: false,
+          sprinting: false,
+          invulnTimer: 0,
+          stepTimer: 0,
+          stepFrame: 0
+        },
+        cars: [],
+        spawnTimer: 1.1,
+        particles: [],
+        shakeTimer: 0
+      };
+
+      function refreshDeviceUI() {
+        isMobileUI = deviceMode === "AUTO" ? detectMobileDevice() : deviceMode === "CELU";
+        const playing = state.phase === "PLAYING";
+        controlsOverlay.classList.toggle("visible", isMobileUI && playing);
+        pcHints.classList.toggle("visible", !isMobileUI && playing);
+        btnPlatform.textContent = isMobileUI ? "MODO: CELU" : "MODO: PC";
+      }
+
+      let soundEnabled = true;
+      let audioCtx = null;
+      function playSfx(type) {
+        if (!soundEnabled) return;
+        try {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          if (!audioCtx) audioCtx = new AC();
+          if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+          const now = audioCtx.currentTime;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          if (type === "jump") {
+            osc.type = "square";
+            osc.frequency.setValueAtTime(220, now);
+            osc.frequency.exponentialRampToValueAtTime(640, now + 0.13);
+            gain.gain.setValueAtTime(0.09, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+            osc.start(now);
+            osc.stop(now + 0.15);
+          } else if (type === "avoid") {
+            osc.type = "square";
+            osc.frequency.setValueAtTime(523, now);
+            osc.frequency.setValueAtTime(784, now + 0.06);
+            gain.gain.setValueAtTime(0.07, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+            osc.start(now);
+            osc.stop(now + 0.13);
+          } else if (type === "hit") {
+            osc.type = "sawtooth";
+            osc.frequency.setValueAtTime(180, now);
+            osc.frequency.linearRampToValueAtTime(55, now + 0.25);
+            gain.gain.setValueAtTime(0.14, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+            osc.start(now);
+            osc.stop(now + 0.27);
+          } else if (type === "honk") {
+            osc.type = "sawtooth";
+            osc.frequency.setValueAtTime(390, now);
+            osc.frequency.setValueAtTime(440, now + 0.06);
+            gain.gain.setValueAtTime(0.04, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+            osc.start(now);
+            osc.stop(now + 0.14);
+          } else {
+            osc.type = "square";
+            osc.frequency.setValueAtTime(587, now);
+            gain.gain.setValueAtTime(0.06, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+            osc.start(now);
+            osc.stop(now + 0.07);
+          }
+        } catch (_) {}
+      }
+
+      function px(x, y, w, h, color) {
+        ctx.fillStyle = color;
+        ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+      }
+
+      function drawPixelText(text, x, y, opts = {}) {
+        const {
+          size = 24,
+          color = "#ffea00",
+          outline = "#000000",
+          outlineWidth = 4,
+          align = "left",
+          shadowY = 0,
+          shadowColor = "#000000"
+        } = opts;
+
+        ctx.save();
+        ctx.font = `900 ${size}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
+        ctx.textAlign = align;
+        ctx.textBaseline = "top";
+        ctx.lineJoin = "round";
+
+        if (shadowY > 0) {
+          ctx.fillStyle = shadowColor;
+          ctx.fillText(text, Math.round(x), Math.round(y + shadowY));
+        }
+        if (outlineWidth > 0 && outline) {
+          ctx.strokeStyle = outline;
+          ctx.lineWidth = outlineWidth * 2;
+          ctx.strokeText(text, Math.round(x), Math.round(y));
+        }
+        ctx.fillStyle = color;
+        ctx.fillText(text, Math.round(x), Math.round(y));
+        ctx.restore();
+      }
+
+      function drawPullbenPortrait(cx, cy, scale = 1) {
+        ctx.save();
+        ctx.translate(Math.round(cx), Math.round(cy));
+        ctx.scale(scale, scale);
+
+        px(-44, -52, 88, 100, "#000000");
+        px(-40, -48, 80, 92, "#f5b092");
+        px(-44, -56, 88, 22, "#5c240c");
+        px(-48, -40, 14, 56, "#5c240c");
+        px(-34, 8, 12, 16, "#5c240c");
+        px(26, -42, 18, 24, "#5c240c");
+
+        px(-50, -14, 10, 22, "#000000");
+        px(-46, -10, 6, 14, "#f5b092");
+        px(40, -14, 10, 22, "#000000");
+        px(44, -10, 6, 14, "#f5b092");
+
+        px(-24, -22, 22, 6, "#0c0c0c");
+        px(4, -22, 22, 6, "#0c0c0c");
+
+        px(-22, -14, 18, 26, "#ffffff");
+        px(-16, -12, 10, 22, "#0099ff");
+        px(-14, -8, 6, 12, "#05070c");
+        px(-16, -10, 4, 4, "#ffffff");
+
+        px(6, -14, 18, 26, "#ffffff");
+        px(10, -12, 10, 22, "#0099ff");
+        px(12, -8, 6, 12, "#05070c");
+        px(10, -10, 4, 4, "#ffffff");
+
+        px(-2, 10, 8, 4, "#a86c54");
+        px(-4, 22, 18, 4, "#7a4332");
+        px(14, 19, 6, 4, "#7a4332");
+        ctx.restore();
+      }
+
+      function drawPullbenSprite(x, y, pose, stepFrame, s = 3, isCrouching = false) {
+        ctx.save();
+        ctx.translate(Math.round(x), Math.round(y));
+        ctx.scale(s, s);
+        if (isCrouching) {
+          ctx.translate(0, 8);
+          ctx.scale(1.08, 0.78);
+        }
+
+        const C_OUT = "#090a0f";
+        const C_HAIR = "#5a220a";
+        const C_SKIN = "#f6b294";
+        const C_SHIRT = "#fff200";
+        const C_PANTS = "#19e600";
+        const C_SHOE = "#ffffff";
+        const C_IRIS = "#009dff";
+
+        if (pose === "surprised") {
+          px(-12, -36, 24, 22, C_OUT);
+          px(-10, -34, 20, 18, C_SKIN);
+          px(-14, -38, 28, 7, C_HAIR);
+          px(-14, -32, 4, 15, C_HAIR);
+          px(10, -32, 4, 15, C_HAIR);
+          px(-8, -28, 6, 2, C_OUT);
+          px(2, -28, 6, 2, C_OUT);
+          px(-8, -25, 6, 8, "#ffffff");
+          px(2, -25, 6, 8, "#ffffff");
+          px(-6, -22, 2, 3, C_OUT);
+          px(4, -22, 2, 3, C_OUT);
+          px(-2, -16, 4, 5, C_OUT);
+          px(-10, -14, 20, 16, C_OUT);
+          px(-8, -12, 16, 12, C_SHIRT);
+          px(-18, -28, 8, 16, C_OUT);
+          px(-16, -26, 4, 12, C_SHIRT);
+          px(-19, -33, 7, 6, C_SKIN);
+          px(10, -28, 8, 16, C_OUT);
+          px(12, -26, 4, 12, C_SHIRT);
+          px(12, -33, 7, 6, C_SKIN);
+          px(-9, 2, 7, 11, C_PANTS);
+          px(2, 2, 7, 11, C_PANTS);
+          px(-10, 12, 9, 5, C_SHOE);
+          px(1, 12, 9, 5, C_SHOE);
+        } else {
+          const bob = pose === "run" && stepFrame % 2 === 1 ? -1 : 0;
+          ctx.translate(0, bob);
+          px(-11, -35, 22, 21, C_OUT);
+          px(-9, -33, 18, 17, C_SKIN);
+          px(-13, -37, 25, 7, C_HAIR);
+          px(-13, -31, 4, 14, C_HAIR);
+          px(9, -32, 5, 6, C_HAIR);
+          px(-5, -27, 6, 2, C_OUT);
+          px(3, -27, 6, 2, C_OUT);
+          px(-5, -24, 6, 8, "#ffffff");
+          px(3, -24, 6, 8, "#ffffff");
+          px(-3, -23, 3, 6, C_IRIS);
+          px(5, -23, 3, 6, C_IRIS);
+          px(-2, -21, 2, 3, C_OUT);
+          px(6, -21, 2, 3, C_OUT);
+          px(-9, -
