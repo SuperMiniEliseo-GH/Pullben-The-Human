@@ -9,6 +9,7 @@
       box-sizing: border-box;
       user-select: none;
       -webkit-user-select: none;
+      -webkit-touch-callout: none;
       -webkit-tap-highlight-color: transparent;
     }
 
@@ -22,20 +23,27 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      min-height: 100dvh;
       width: 100%;
+      height: 100%;
+      min-height: 100dvh;
       overflow: hidden;
+      overscroll-behavior: none;
       touch-action: none;
+      position: fixed;
+      inset: 0;
     }
 
     #game-wrapper {
-      position: relative;
+      position: fixed;
+      inset: 0;
       width: 100%;
-      max-width: 960px;
-      aspect-ratio: 16 / 9;
-      background: #000000;
-      border: 4px solid #2b3245;
-      border-radius: 12px;
+      height: 100dvh;
+      max-width: none;
+      max-height: none;
+      aspect-ratio: auto;
+      background: #1a2452;
+      border: 0;
+      border-radius: 0;
       overflow: hidden;
       touch-action: none;
     }
@@ -174,15 +182,74 @@
       color: #000000;
     }
 
-    @media (max-width: 768px) {
-      #game-wrapper {
-        border-width: 2px;
-        border-radius: 0;
-        max-width: 100vw;
-        width: 100vw;
-        aspect-ratio: auto;
-        height: 100dvh;
+    /* Pantalla completa en celulares, tablets, plegables y pantallas verticales */
+    @media (min-width: 900px) and (min-height: 600px) and (orientation: landscape) and (pointer: fine) {
+      html, body {
+        position: static;
       }
+
+      #game-wrapper {
+        position: relative;
+        inset: auto;
+        width: min(96vw, 960px, calc((100dvh - 24px) * 16 / 9));
+        height: auto;
+        max-height: calc(100dvh - 24px);
+        aspect-ratio: 16 / 9;
+        border: 4px solid #2b3245;
+        border-radius: 12px;
+      }
+    }
+
+    @media (max-width: 520px) {
+      #top-tools {
+        top: calc(8px + env(safe-area-inset-top, 0px));
+        right: 8px;
+        gap: 5px;
+      }
+
+      .tool-btn {
+        font-size: 8px;
+        padding: 4px 6px;
+        border-width: 1px;
+      }
+
+      #controls-overlay {
+        left: 8px;
+        right: 8px;
+        bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+      }
+
+      .touch-group {
+        gap: 5px;
+      }
+
+      .dpad-btn {
+        width: 46px;
+        height: 50px;
+        font-size: 14px;
+      }
+
+      #btn-autorun {
+        width: 48px;
+        padding: 0 2px;
+        font-size: 8px;
+        line-height: 1.15;
+        white-space: pre-line;
+        text-align: center;
+      }
+
+      #btn-jump {
+        min-width: 96px;
+        height: 52px;
+        padding: 8px 12px;
+        font-size: 12px;
+      }
+    }
+
+    #btn-autorun {
+      white-space: pre-line;
+      text-align: center;
+      line-height: 1.15;
     }
   </style>
 </head>
@@ -200,7 +267,8 @@
       <div class="touch-group">
         <button id="btn-left" class="dpad-btn">◀</button>
         <button id="btn-right" class="dpad-btn">▶</button>
-        <button id="btn-autorun" class="dpad-btn on">AUTO: ON</button>
+        <button id="btn-autorun" class="dpad-btn on">AUTO
+ON</button>
       </div>
       <button id="btn-jump">SALTAR</button>
     </div>
@@ -235,37 +303,80 @@
       const CAR_TYPES = ["yellow", "white", "red", "blue"];
 
       let dprScale = 1;
-      let viewWidth = LOGICAL_WIDTH;
-      let viewHeight = LOGICAL_HEIGHT;
+      let viewWidth = LOGICAL_WIDTH;   // ancho en pixeles CSS
+      let viewHeight = LOGICAL_HEIGHT; // alto en pixeles CSS
+      let viewLogicalW = LOGICAL_WIDTH;  // ancho visible en coordenadas del juego
+      let viewLogicalH = LOGICAL_HEIGHT; // alto visible en coordenadas del juego
+      let groundY = GROUND_Y;            // nivel del suelo adaptado a la pantalla
       let renderScale = 1;
       let offsetX = 0;
       let offsetY = 0;
 
+      function computeLayout() {
+        // Escala que llena toda la pantalla (sin franjas negras)
+        const isPortrait = viewHeight > viewWidth;
+        if (isPortrait) {
+          // En vertical: ancho logico ~600 para que Pullben y los autos se vean grandes
+          renderScale = viewWidth / 600;
+        } else {
+          // En horizontal: mostramos 960 de ancho logico (o un poco mas en pantallas anchas)
+          renderScale = viewWidth / LOGICAL_WIDTH;
+        }
+        renderScale = Math.max(0.15, renderScale);
+        viewLogicalW = viewWidth / renderScale;
+        viewLogicalH = viewHeight / renderScale;
+        offsetX = 0;
+        offsetY = 0;
+
+        // Espacio reservado abajo para los botones tactiles (o pistas de PC)
+        const reserveCss = Math.min(isMobileUI ? 132 : 80, viewHeight * 0.23);
+        groundY = Math.max(200, viewLogicalH - reserveCss / renderScale);
+      }
+
       function updateDPIAndLayout() {
+        const prevGroundY = groundY;
         const rect = wrapper.getBoundingClientRect();
-        const cssW = Math.max(320, rect.width || window.innerWidth || LOGICAL_WIDTH);
-        const cssH = Math.max(200, rect.height || window.innerHeight || LOGICAL_HEIGHT);
+        const vv = window.visualViewport;
+        const cssW = Math.max(1, rect.width || (vv && vv.width) || window.innerWidth || LOGICAL_WIDTH);
+        const cssH = Math.max(1, rect.height || (vv && vv.height) || window.innerHeight || LOGICAL_HEIGHT);
         dprScale = Math.min(Math.max(window.devicePixelRatio || 1, 1), 3);
 
         canvas.width = Math.max(1, Math.round(cssW * dprScale));
         canvas.height = Math.max(1, Math.round(cssH * dprScale));
+        canvas.style.width = cssW + "px";
+        canvas.style.height = cssH + "px";
 
         ctx.setTransform(dprScale, 0, 0, dprScale, 0, 0);
         ctx.imageSmoothingEnabled = false;
 
         viewWidth = cssW;
         viewHeight = cssH;
+        computeLayout();
 
-        const scaleX = viewWidth / LOGICAL_WIDTH;
-        const scaleY = viewHeight / LOGICAL_HEIGHT;
-        renderScale = Math.max(0.1, Math.min(scaleX, scaleY));
-        offsetX = (viewWidth - LOGICAL_WIDTH * renderScale) * 0.5;
-        offsetY = (viewHeight - LOGICAL_HEIGHT * renderScale) * 0.5;
+        // Reposicionar jugador y autos si cambio el nivel del suelo (rotacion / resize)
+        const dy = groundY - prevGroundY;
+        if (dy !== 0) {
+          state.player.y += dy;
+          if (state.player.grounded || state.phase !== "PLAYING") {
+            state.player.y = groundY;
+          }
+          for (const car of state.cars) car.y += dy;
+          for (const part of state.particles) part.y += dy;
+        }
+        state.player.x = Math.max(44, Math.min(viewLogicalW - 60, state.player.x));
       }
 
-      updateDPIAndLayout();
       window.addEventListener("resize", updateDPIAndLayout);
-      window.addEventListener("orientationchange", () => setTimeout(updateDPIAndLayout, 120));
+      window.addEventListener("orientationchange", () => {
+        setTimeout(updateDPIAndLayout, 120);
+        setTimeout(updateDPIAndLayout, 350);
+      });
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener("resize", updateDPIAndLayout);
+      }
+      if (window.ResizeObserver) {
+        new ResizeObserver(() => updateDPIAndLayout()).observe(wrapper);
+      }
 
       function detectMobileDevice() {
         const coarse = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
@@ -312,9 +423,10 @@
       function refreshDeviceUI() {
         isMobileUI = deviceMode === "AUTO" ? detectMobileDevice() : deviceMode === "CELU";
         const playing = state.phase === "PLAYING";
-        controlsOverlay.classList.toggle("visible", isMobileUI && playing);
-        pcHints.classList.toggle("visible", !isMobileUI && playing);
-        btnPlatform.textContent = isMobileUI ? "MODO: CELU" : "MODO: PC";
+        if (controlsOverlay) controlsOverlay.classList.toggle("visible", isMobileUI && playing);
+        if (pcHints) pcHints.classList.toggle("visible", !isMobileUI && playing);
+        if (btnPlatform) btnPlatform.textContent = isMobileUI ? "MODO: CELU" : "MODO: PC";
+        computeLayout();
       }
 
       let soundEnabled = true;
@@ -566,10 +678,11 @@
 
       function makeCar() {
         const type = CAR_TYPES[Math.floor(Math.random() * CAR_TYPES.length)];
-        const speed = 320 + Math.random() * 140 + Math.min(220, state.timeElapsed * 8);
+        const widthFactor = Math.max(0.58, Math.min(1.15, viewLogicalW / 900));
+        const speed = (305 + Math.random() * 115 + Math.min(170, state.timeElapsed * 6)) * widthFactor;
         return {
-          x: viewWidth + 80,
-          y: GROUND_Y - 34,
+          x: viewLogicalW + 70, // aparecen fuera del borde derecho visible
+          y: groundY - 46,      // las llantas quedan exactamente sobre el suelo
           w: 92,
           h: 42,
           speed: speed,
@@ -580,8 +693,8 @@
       }
 
       function resetPlayer() {
-        state.player.x = 155;
-        state.player.y = GROUND_Y;
+        state.player.x = Math.max(60, Math.min(155, viewLogicalW * 0.25));
+        state.player.y = groundY;
         state.player.vy = 0;
         state.player.grounded = true;
         state.player.crouching = false;
@@ -630,12 +743,12 @@
 
       function playerRect() {
         const p = state.player;
-        const crouchOffset = p.crouching && p.grounded ? 18 : 0;
+        const h = (p.crouching && p.grounded) ? 78 : 118;
         return {
-          x: p.x - 18,
-          y: p.y - 72 + crouchOffset,
-          w: 36,
-          h: 72 - crouchOffset
+          x: p.x - 24,
+          y: p.y - h,
+          w: 48,
+          h: h
         };
       }
 
@@ -706,14 +819,13 @@
         state.shakeTimer = Math.max(0, state.shakeTimer - dt);
 
         // horizontal movement
-        const moveSpeed = p.sprinting ? 260 : 170;
+        const moveSpeed = p.sprinting ? 250 : 165;
         let dir = 0;
         if (input.left) dir -= 1;
         if (input.right) dir += 1;
-        if (dir === 0 && state.autoRun) dir = 0.35; // gentle forward drift
 
         p.x += dir * moveSpeed * dt;
-        p.x = Math.max(60, Math.min(LOGICAL_WIDTH - 120, p.x));
+        p.x = Math.max(44, Math.min(viewLogicalW - 60, p.x));
 
         // jump / gravity
         if (input.jumpQueued) {
@@ -723,20 +835,16 @@
 
         p.vy += 1850 * dt;
         p.y += p.vy * dt;
-        if (p.y >= GROUND_Y) {
-          p.y = GROUND_Y;
+        if (p.y >= groundY) {
+          p.y = groundY;
           p.vy = 0;
-          if (!p.grounded) {
-            p.grounded = true;
-          } else {
-            p.grounded = true;
-          }
+          p.grounded = true;
         } else {
           p.grounded = false;
         }
 
         // step anim
-        const moving = Math.abs(dir) > 0.01 || !p.grounded ? true : state.autoRun;
+        const moving = (state.autoRun || Math.abs(dir) > 0.01) && !p.crouching;
         if (moving && p.grounded) {
           p.stepTimer += dt * (p.sprinting ? 12 : 8);
           if (p.stepTimer >= 1) {
@@ -747,12 +855,18 @@
           p.stepFrame = 0;
         }
 
-        // spawn cars
+        // spawn cars (sin encimar un auto sobre otro)
         state.spawnTimer -= dt;
+        const lastCar = state.cars[state.cars.length - 1];
+        const clearToSpawn = !lastCar || lastCar.x < viewLogicalW - 180;
         if (state.spawnTimer <= 0) {
-          state.cars.push(makeCar());
-          const difficulty = Math.max(0.55, 1.35 - state.timeElapsed * 0.02);
-          state.spawnTimer = difficulty + Math.random() * 0.5;
+          if (clearToSpawn) {
+            state.cars.push(makeCar());
+            const difficulty = Math.max(0.6, 1.4 - state.timeElapsed * 0.018);
+            state.spawnTimer = difficulty + Math.random() * 0.45;
+          } else {
+            state.spawnTimer = 0.15;
+          }
         }
 
         // update cars
@@ -766,7 +880,7 @@
             if (Math.random() < 0.35) playSfx("honk");
           }
 
-          const carRect = { x: car.x + 6, y: car.y - 8, w: car.w - 12, h: car.h + 8 };
+          const carRect = { x: car.x + 8, y: car.y - 6, w: car.w - 16, h: 48 };
           if (!car.passed && car.x + car.w < pr.x) {
             car.passed = true;
             state.carsAvoided += 1;
@@ -781,7 +895,7 @@
             spawnHitParticles(p.x, p.y - 30);
             playSfx("hit");
             // knock player back a bit
-            p.x = Math.max(60, p.x - 40);
+            p.x = Math.max(44, p.x - 40);
             p.vy = -320;
             p.grounded = false;
             if (state.lives <= 0) {
@@ -816,85 +930,217 @@
         state.score += dt * 8;
       }
 
-      function drawBackground() {
-        // sky
-        const g = ctx.createLinearGradient(0, 0, 0, LOGICAL_HEIGHT);
-        g.addColorStop(0, "#1a2452");
-        g.addColorStop(0.55, "#4d6fb0");
-        g.addColorStop(1, "#7e8fb5");
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
-
-        // stars / clouds
-        for (let i = 0; i < 30; i++) {
-          const sx = (i * 97) % LOGICAL_WIDTH;
-          const sy = (i * 53) % 160;
-          px(sx, sy + 10, 2, 2, "rgba(255,255,255,0.6)");
-        }
-        for (let i = 0; i < 6; i++) {
-          const cx = ((i * 210) - (state.bgScroll * 0.2 % 1260) + 1260) % 1260 - 150;
-          px(cx, 70 + (i % 2) * 24, 90, 16, "rgba(255,255,255,0.18)");
-          px(cx + 16, 58 + (i % 2) * 24, 50, 16, "rgba(255,255,255,0.18)");
-        }
-
-        // distant buildings
-        const farOffset = -(state.bgScroll * 0.35 % 240);
-        for (let i = -1; i < 7; i++) {
-          const bx = i * 180 + farOffset;
-          px(bx, 170, 130, 180, "#1a2238");
-          for (let wy = 185; wy < 330; wy += 28) {
-            for (let wx = bx + 12; wx < bx + 118; wx += 28) {
-              px(wx, wy, 10, 14, ((wx + wy) % 56 === 0) ? "#ffe27a" : "#32466f");
+      function drawSkylineLayer(spacing, baseH, varH, speedFactor, color, litColor, dimColor, litMod) {
+        const scroll = state.bgScroll * speedFactor;
+        const firstIdx = Math.floor(scroll / spacing) - 1;
+        const count = Math.ceil((viewLogicalW + spacing * 2) / spacing) + 2;
+        const stepX = 26, stepY = 28;
+        for (let n = 0; n < count; n++) {
+          const idx = firstIdx + n;
+          const bx = idx * spacing - scroll;
+          const r = Math.abs((idx * 73) % 100) / 100;
+          const h = baseH + r * varH;
+          const w = spacing - 22;
+          const top = groundY - 16 - h;
+          px(bx, top, w, h, color);
+          let row = 0;
+          for (let wy = top + 16; wy < groundY - 32; wy += stepY, row++) {
+            let col = 0;
+            for (let wx = bx + 12; wx < bx + w - 12; wx += stepX, col++) {
+              const lit = Math.abs((idx * 37 + col * 13 + row * 29) % litMod) === 0;
+              px(wx, wy, 10, 14, lit ? litColor : dimColor);
             }
           }
         }
+      }
 
-        // road
-        px(0, GROUND_Y, LOGICAL_WIDTH, LOGICAL_HEIGHT - GROUND_Y, "#3a3f4a");
-        px(0, GROUND_Y, LOGICAL_WIDTH, 8, "#6b7283");
-        px(0, GROUND_Y + 70, LOGICAL_WIDTH, 10, "#2d323c");
+      function drawBackground() {
+        const skyH = Math.max(80, groundY);
+        // cielo cubriendo todo el alto disponible
+        const g = ctx.createLinearGradient(0, 0, 0, skyH);
+        g.addColorStop(0, "#1a2452");
+        g.addColorStop(0.6, "#4d6fb0");
+        g.addColorStop(1, "#8fa0c4");
+        ctx.fillStyle = g;
+        ctx.fillRect(-60, -60, viewLogicalW + 120, skyH + 80);
 
-        // lane marks
-        const dashOffset = -(state.bgScroll % 120);
-        for (let x = dashOffset; x < LOGICAL_WIDTH + 120; x += 120) {
-          px(x, GROUND_Y + 48, 60, 8, "#f3d34a");
+        // estrellas en la parte alta del cielo
+        const starCount = Math.ceil(viewLogicalW / 42);
+        const starAreaH = Math.max(90, groundY * 0.4);
+        for (let i = 0; i < starCount; i++) {
+          const sx = (Math.abs(i * 97.3) % (viewLogicalW + 40)) - 20;
+          const sy = (Math.abs(i * 53.7) % starAreaH) + 8;
+          px(sx, sy, 3, 3, "rgba(255,255,255,0.55)");
         }
 
-        // sidewalk
-        px(0, GROUND_Y - 16, LOGICAL_WIDTH, 16, "#7a808d");
-        for (let x = -(state.bgScroll * 0.6 % 80); x < LOGICAL_WIDTH + 80; x += 80) {
-          px(x + 2, GROUND_Y - 14, 76, 12, "#9aa1af");
+        // luna
+        const moonX = viewLogicalW * 0.72;
+        const moonY = Math.max(70, groundY * 0.14);
+        px(moonX, moonY, 34, 34, "rgba(255, 246, 200, 0.9)");
+        px(moonX + 4, moonY - 4, 26, 42, "rgba(255, 246, 200, 0.9)");
+        px(moonX - 4, moonY + 4, 42, 26, "rgba(255, 246, 200, 0.9)");
+
+        // nubes distribuidas por el cielo (se expanden en vertical)
+        const cloudSpacing = 240;
+        const cloudSpan = (Math.ceil((viewLogicalW + 480) / cloudSpacing) + 1) * cloudSpacing;
+        const cloudCount = Math.ceil(cloudSpan / cloudSpacing);
+        const cloudOffset = (state.bgScroll * 0.15) % cloudSpan;
+        for (let i = 0; i < cloudCount; i++) {
+          const baseX = i * cloudSpacing - cloudOffset;
+          const cx = ((baseX % cloudSpan) + cloudSpan) % cloudSpan - 160;
+          const cy = 70 + ((Math.abs(i * 67) % 100) / 100) * Math.max(90, groundY * 0.48 - 70);
+          px(cx, cy, 96, 16, "rgba(255,255,255,0.20)");
+          px(cx + 18, cy - 12, 52, 16, "rgba(255,255,255,0.20)");
+          px(cx + 12, cy + 14, 70, 10, "rgba(255,255,255,0.16)");
+        }
+
+        // edificios con parallax; en vertical crecen para llenar el cielo
+        const skylineScale = Math.max(1, Math.min(2.4, (groundY - 80) / 430));
+        drawSkylineLayer(150, 150 * skylineScale, 150 * skylineScale, 0.2, "#26314f", "#7583b5", "#3a4a78", 7);
+        drawSkylineLayer(178, 95 * skylineScale, 130 * skylineScale, 0.42, "#161d30", "#ffe27a", "#2a3758", 4);
+
+        // vereda / acera
+        px(-60, groundY - 16, viewLogicalW + 120, 16, "#7a808d");
+        const slabOffset = -(state.bgScroll * 0.6 % 80);
+        for (let x = slabOffset - 80; x < viewLogicalW + 80; x += 80) {
+          px(x + 2, groundY - 14, 76, 12, "#9aa1af");
+        }
+
+        // calle cubriendo hasta abajo de la pantalla (detras de los botones)
+        px(-60, groundY, viewLogicalW + 120, Math.max(0, viewLogicalH - groundY) + 80, "#3a3f4a");
+        px(-60, groundY, viewLogicalW + 120, 8, "#6b7283");
+        if (groundY + 80 < viewLogicalH) {
+          px(-60, groundY + 72, viewLogicalW + 120, 10, "#2d323c");
+        }
+
+        // lineas de carril
+        if (groundY + 56 < viewLogicalH) {
+          const dashOffset = -(state.bgScroll % 120);
+          for (let x = dashOffset - 120; x < viewLogicalW + 120; x += 120) {
+            px(x, groundY + 44, 60, 8, "#f3d34a");
+          }
         }
       }
 
       function drawHUD() {
-        drawPixelText("PULLBEN THE HUMAN", 24, 18, { size: 24, color: "#ffea00", outline: "#000", outlineWidth: 4, shadowY: 3, shadowColor: "#2a2100" });
-        drawPixelText("DEMO: ESQUIVA AUTOS", 24, 48, { size: 12, color: "#ffffff", outline: "#000", outlineWidth: 3 });
+        const narrow = viewWidth < 720 || isMobileUI;
+        const left = 14 / renderScale;
+        const top = (narrow ? 50 : 16) / renderScale;
+        const sp = 23 / renderScale;
+        const outline = Math.max(2, 2.4 / renderScale);
 
-        drawPixelText("PUNTOS: " + Math.floor(state.score), 24, 78, { size: 14, color: "#ffffff", outline: "#000", outlineWidth: 3 });
-        drawPixelText("AUTOS: " + state.carsAvoided + "/" + state.goalCars, 24, 100, { size: 14, color: "#7dff8a", outline: "#000", outlineWidth: 3 });
+        const titleText = viewWidth < 480 ? "PULLBEN" : "PULLBEN THE HUMAN";
+        drawPixelText(titleText, left, top, { size: 20 / renderScale, color: "#ffea00", outline: "#000", outlineWidth: outline, shadowY: 2 / renderScale, shadowColor: "#2a2100" });
+        drawPixelText("PUNTOS: " + Math.floor(state.score), left, top + sp * 1.35, { size: 13 / renderScale, color: "#ffffff", outline: "#000", outlineWidth: outline });
 
-        const hearts = "❤".repeat(Math.max(0, state.lives)) + "·".repeat(Math.max(0, 3 - state.lives));
-        drawPixelText("VIDAS: " + hearts, 24, 122, { size: 14, color: "#ff7b7b", outline: "#000", outlineWidth: 3 });
+        const line3 = "AUTOS: " + state.carsAvoided + "/" + state.goalCars;
+        drawPixelText(line3, left, top + sp * 2.45, { size: 13 / renderScale, color: "#7dff8a", outline: "#000", outlineWidth: outline });
+
+        const hearts = "♥".repeat(Math.max(0, state.lives)) + "·".repeat(Math.max(0, 3 - state.lives));
+        drawPixelText("VIDAS: " + hearts, left, top + sp * 3.55, { size: 13 / renderScale, color: "#ff7b7b", outline: "#000", outlineWidth: outline });
+
+        return top + sp * 4.7;
       }
 
-      function drawCenterMessage(title, subtitle, prompt) {
-        px(120, 130, LOGICAL_WIDTH - 240, 250, "rgba(0,0,0,0.55)");
-        px(128, 138, LOGICAL_WIDTH - 256, 234, "rgba(10,14,24,0.35)");
-        drawPixelText(title, LOGICAL_WIDTH / 2, 170, { size: 42, color: "#ffea00", outline: "#000", outlineWidth: 5, align: "center", shadowY: 4, shadowColor: "#2a2100" });
-        drawPixelText(subtitle, LOGICAL_WIDTH / 2, 235, { size: 16, color: "#ffffff", outline: "#000", outlineWidth: 3, align: "center" });
-        if (Math.floor(state.blinkTimer * 2) % 2 === 0) {
-          drawPixelText(prompt, LOGICAL_WIDTH / 2, 305, { size: 14, color: "#7dff8a", outline: "#000", outlineWidth: 3, align: "center" });
+      function wrapText(text, size, maxW) {
+        const maxChars = Math.max(8, Math.floor(maxW / (size * 0.62)));
+        const words = String(text).split(/\s+/);
+        const lines = [];
+        let current = "";
+        for (const w of words) {
+          if (!current) {
+            current = w;
+          } else if ((current + " " + w).length <= maxChars) {
+            current += " " + w;
+          } else {
+            lines.push(current);
+            current = w;
+          }
+        }
+        if (current) lines.push(current);
+        return lines;
+      }
+
+      function drawMenuOverlay(opts) {
+        const cx = viewLogicalW / 2;
+        const padX = 18 / renderScale;
+        const padY = 18 / renderScale;
+        const boxW = Math.min(viewLogicalW - 32 / renderScale, 820);
+        const maxTextW = boxW - padX * 2;
+
+        const blocks = [];
+        const addText = (text, cssSize, color, gapBefore, isPrompt) => {
+          const size = cssSize / renderScale;
+          const lines = wrapText(text, size, maxTextW);
+          blocks.push({ lines, size, color, gapBefore: gapBefore / renderScale, isPrompt: !!isPrompt });
+        };
+
+        addText(opts.title, viewLogicalW < 680 ? 28 : 40, "#ffea00", 0, false);
+        if (opts.subtitle) addText(opts.subtitle, 15, "#ffffff", 14, false);
+        if (opts.extra) addText(opts.extra, 13, "#ffe27a", 12, false);
+        addText(opts.prompt, 13, "#7dff8a", 18, true);
+
+        let contentH = 0;
+        for (const b of blocks) {
+          contentH += b.gapBefore + b.lines.length * b.size * 1.32;
+        }
+        const boxH = contentH + padY * 2;
+
+        const availTop = opts.topSafe;
+        const availBottom = groundY - 28 / renderScale;
+        const portraitScale = 1.15;
+        const portraitH = 118 * portraitScale;
+        let showPortrait = false;
+        let totalH = boxH;
+
+        if (opts.portrait) {
+          const need = boxH + portraitH + 20 / renderScale;
+          if (availBottom - availTop >= need + 12 / renderScale) {
+            showPortrait = true;
+            totalH = need;
+          }
+        }
+
+        let startY = (availTop + availBottom - totalH) * 0.5;
+        startY = Math.max(availTop, Math.min(startY, availBottom - totalH));
+
+        let boxY = startY;
+        if (showPortrait) {
+          const py = startY + portraitH * 0.55;
+          drawPullbenPortrait(cx, py, portraitScale);
+          boxY = startY + portraitH + 20 / renderScale;
+        }
+
+        // tarjeta de fondo
+        px(cx - boxW / 2, boxY, boxW, boxH, "rgba(5, 8, 18, 0.78)");
+        px(cx - boxW / 2, boxY, boxW, 4, "#ffea00");
+        px(cx - boxW / 2, boxY + boxH - 4, boxW, 4, "#ffea00");
+
+        let y = boxY + padY;
+        for (const b of blocks) {
+          y += b.gapBefore;
+          for (const line of b.lines) {
+            const visible = !b.isPrompt || Math.floor(state.blinkTimer * 2.2) % 2 === 0;
+            if (visible) {
+              drawPixelText(line, cx, y, {
+                size: b.size,
+                color: b.color,
+                outline: "#000000",
+                outlineWidth: Math.max(3, b.size * 0.22),
+                align: "center",
+                shadowY: b.size * 0.12,
+                shadowColor: "#000000"
+              });
+            }
+            y += b.size * 1.32;
+          }
         }
       }
 
       function render() {
         ctx.save();
         ctx.setTransform(dprScale, 0, 0, dprScale, 0, 0);
-        ctx.clearRect(0, 0, viewWidth, viewHeight);
-
-        // letterbox background
-        ctx.fillStyle = "#000";
+        ctx.fillStyle = "#1a2452";
         ctx.fillRect(0, 0, viewWidth, viewHeight);
 
         let shakeX = 0;
@@ -907,59 +1153,87 @@
         ctx.translate(offsetX + shakeX, offsetY + shakeY);
         ctx.scale(renderScale, renderScale);
 
-        // clip to logical area
+        // recortar exactamente al area visible logica (sin franjas negras)
         ctx.beginPath();
-        ctx.rect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+        ctx.rect(-20, -20, viewLogicalW + 40, viewLogicalH + 40);
         ctx.clip();
 
         if (state.phase === "STUDIO") {
           ctx.fillStyle = "#f4f1ea";
-          ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
-          drawPixelText("PULLBEN", LOGICAL_WIDTH / 2, 120, { size: 72, color: "#111111", outline: "rgba(0,0,0,0)", outlineWidth: 0, align: "center" });
-          drawPixelText("STUDIOS", LOGICAL_WIDTH / 2, 205, { size: 28, color: "#333333", outline: "rgba(0,0,0,0)", outlineWidth: 0, align: "center" });
-          // simple loading bar
-          px(300, 340, 360, 14, "#d7d2c8");
+          ctx.fillRect(-60, -60, viewLogicalW + 120, viewLogicalH + 120);
+
+          const cx = viewLogicalW / 2;
+          const cy = viewLogicalH * 0.42;
+          const size1 = Math.min(120, viewLogicalW * 0.16);
+          const size2 = size1 * 0.38;
+
+          drawPixelText("LEASIM", cx, cy - size1 * 0.9, { size: size1, color: "#111111", outline: "rgba(0,0,0,0)", outlineWidth: 0, align: "center", shadowY: 4, shadowColor: "#d7d2c8" });
+          drawPixelText("STUDIOS", cx, cy + size1 * 0.24, { size: size2, color: "#333333", outline: "rgba(0,0,0,0)", outlineWidth: 0, align: "center" });
+
+          const barW = Math.min(380, viewLogicalW * 0.64);
+          const barH = Math.max(12, size2 * 0.42);
+          const barX = (viewLogicalW - barW) * 0.5;
+          const barY = cy + size1 * 0.24 + size2 * 1.9;
+          px(barX, barY, barW, barH, "#d7d2c8");
           const t = Math.min(1, state.phaseTimer / 1.6);
-          px(300, 340, Math.floor(360 * t), 14, "#111111");
+          px(barX, barY, Math.floor(barW * t), barH, "#111111");
           ctx.restore();
           return;
         }
 
         drawBackground();
 
-        // cars behind player
+        // autos entrando desde la derecha visible
         for (const car of state.cars) {
           drawCar(car);
         }
 
-        // player
+        // Pullben (ajustado para que los pies toquen el suelo)
         const p = state.player;
         const blink = p.invulnTimer > 0 && Math.floor(p.invulnTimer * 20) % 2 === 0;
         if (!blink) {
-          let pose = "run";
-          if (!p.grounded) pose = "jump";
-          drawPullbenSprite(p.x, p.y, pose, p.stepFrame, 3, p.crouching);
+          const pose = !p.grounded ? "jump" : "run";
+          const crouched = p.crouching && p.grounded;
+          const drawY = p.y - (crouched ? 61 : 48);
+          drawPullbenSprite(p.x, drawY, pose, p.stepFrame, 3, crouched);
         }
 
-        // particles
+        // particulas
         for (const part of state.particles) {
           ctx.globalAlpha = Math.max(0, Math.min(1, part.life * 2));
-          px(part.x, part.y, 4, 4, part.color);
+          px(part.x, part.y, 5, 5, part.color);
           ctx.globalAlpha = 1;
         }
 
-        drawHUD();
+        const hudBottom = drawHUD();
 
         if (state.phase === "TITLE") {
-          drawPullbenPortrait(LOGICAL_WIDTH / 2, 150, 1.1);
-          drawCenterMessage("PULLBEN THE HUMAN", "Esquiva los autos y sobrevive a la calle.", isMobileUI ? "TOCA SALTAR PARA EMPEZAR" : "PULSA ESPACIO O W PARA EMPEZAR");
-          drawPixelText("Meta: esquiva " + state.goalCars + " autos", LOGICAL_WIDTH / 2, 350, { size: 12, color: "#ffffff", outline: "#000", outlineWidth: 3, align: "center" });
+          drawMenuOverlay({
+            title: "PULLBEN THE HUMAN",
+            subtitle: "Esquiva los autos y sobrevive a la calle.",
+            extra: "Meta: esquiva " + state.goalCars + " autos",
+            prompt: isMobileUI ? "TOCA LA PANTALLA O SALTAR PARA EMPEZAR" : "PULSA ESPACIO O W PARA EMPEZAR",
+            portrait: true,
+            topSafe: hudBottom
+          });
         } else if (state.phase === "GAMEOVER") {
-          drawCenterMessage("GAME OVER", "Pullben fue atropellado... pero puede intentarlo otra vez.", isMobileUI ? "TOCA PARA REINTENTAR" : "PULSA ESPACIO PARA REINTENTAR");
-          drawPixelText("Puntaje final: " + Math.floor(state.score), LOGICAL_WIDTH / 2, 350, { size: 14, color: "#ffffff", outline: "#000", outlineWidth: 3, align: "center" });
+          drawMenuOverlay({
+            title: "GAME OVER",
+            subtitle: "Pullben fue atropellado... pero puede intentarlo otra vez.",
+            extra: "Puntaje final: " + Math.floor(state.score),
+            prompt: isMobileUI ? "TOCA PARA REINTENTAR" : "PULSA ESPACIO PARA REINTENTAR",
+            portrait: false,
+            topSafe: hudBottom
+          });
         } else if (state.phase === "WIN") {
-          drawCenterMessage("¡LO LOGRASTE!", "Pullben cruzo la calle como un campeon.", isMobileUI ? "TOCA PARA JUGAR OTRA VEZ" : "PULSA ESPACIO PARA JUGAR OTRA VEZ");
-          drawPixelText("Puntaje final: " + Math.floor(state.score), LOGICAL_WIDTH / 2, 350, { size: 14, color: "#ffffff", outline: "#000", outlineWidth: 3, align: "center" });
+          drawMenuOverlay({
+            title: "¡LO LOGRASTE!",
+            subtitle: "Pullben cruzo la calle como un campeon.",
+            extra: "Puntaje final: " + Math.floor(state.score),
+            prompt: isMobileUI ? "TOCA PARA JUGAR OTRA VEZ" : "PULSA ESPACIO PARA JUGAR OTRA VEZ",
+            portrait: false,
+            topSafe: hudBottom
+          });
         }
 
         ctx.restore();
@@ -1009,14 +1283,20 @@
       });
 
       // Touch / mouse buttons
+      window.addEventListener("contextmenu", (e) => e.preventDefault());
+
       function bindHoldButton(btn, onDown, onUp) {
         if (!btn) return;
-        const down = (e) => { e.preventDefault(); onDown(); };
+        const down = (e) => {
+          e.preventDefault();
+          try { btn.setPointerCapture(e.pointerId); } catch (_) {}
+          onDown();
+        };
         const up = (e) => { e.preventDefault(); onUp(); };
         btn.addEventListener("pointerdown", down);
         btn.addEventListener("pointerup", up);
-        btn.addEventListener("pointerleave", up);
         btn.addEventListener("pointercancel", up);
+        btn.addEventListener("lostpointercapture", up);
       }
 
       bindHoldButton(document.getElementById("btn-left"), () => { input.left = true; }, () => { input.left = false; });
@@ -1027,12 +1307,10 @@
         btnJump.addEventListener("pointerdown", (e) => { e.preventDefault(); handleJumpPress(); });
       }
 
-      // Also allow tapping canvas to start/jump on mobile
+      // Tocar en cualquier parte de la pantalla: inicia la partida o hace saltar
       canvas.addEventListener("pointerdown", (e) => {
-        if (state.phase !== "PLAYING") {
-          e.preventDefault();
-          startRun();
-        }
+        e.preventDefault();
+        handleJumpPress();
       });
 
       const btnAutorun = document.getElementById("btn-autorun");
@@ -1041,7 +1319,7 @@
           e.preventDefault();
           state.autoRun = !state.autoRun;
           btnAutorun.classList.toggle("on", state.autoRun);
-          btnAutorun.textContent = state.autoRun ? "AUTO: ON" : "AUTO: OFF";
+          btnAutorun.textContent = state.autoRun ? "AUTO\nON" : "AUTO\nOFF";
         });
       }
 
@@ -1074,7 +1352,11 @@
       }
 
       window.addEventListener("resize", refreshDeviceUI);
-      window.addEventListener("orientationchange", () => setTimeout(refreshDeviceUI, 130));
+      window.addEventListener("orientationchange", () => setTimeout(refreshDeviceUI, 150));
+      window.addEventListener("load", () => {
+        updateDPIAndLayout();
+        refreshDeviceUI();
+      });
 
       // Main loop
       let lastTime = 0;
@@ -1087,10 +1369,12 @@
       }
 
       // Init
+      updateDPIAndLayout();
       resetGame(true);
       state.phase = "STUDIO";
       state.phaseTimer = 0;
       refreshDeviceUI();
+      updateDPIAndLayout();
       requestAnimationFrame(loop);
     })();
   </script>
