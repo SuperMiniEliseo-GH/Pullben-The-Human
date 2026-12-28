@@ -504,4 +504,595 @@
           px(5, -23, 3, 6, C_IRIS);
           px(-2, -21, 2, 3, C_OUT);
           px(6, -21, 2, 3, C_OUT);
-          px(-9, -
+          px(-9, -14, 18, 15, C_OUT);
+          px(-7, -12, 14, 11, C_SHIRT);
+          px(0, -11, 6, 3, "#ffe9a8");
+
+          if (pose === "jump") {
+            px(-16, -20, 6, 14, C_OUT);
+            px(-14, -18, 3, 10, C_SHIRT);
+            px(10, -20, 6, 14, C_OUT);
+            px(11, -18, 3, 10, C_SHIRT);
+            px(-8, 1, 6, 10, C_PANTS);
+            px(2, 3, 6, 9, C_PANTS);
+            px(-9, 10, 8, 5, C_SHOE);
+            px(1, 11, 8, 5, C_SHOE);
+          } else {
+            const legA = stepFrame % 2 === 0 ? 0 : 2;
+            const legB = stepFrame % 2 === 0 ? 2 : 0;
+            const armA = stepFrame % 2 === 0 ? 2 : -2;
+            const armB = stepFrame % 2 === 0 ? -2 : 2;
+            px(-16, -12 + armA, 6, 13, C_OUT);
+            px(-14, -10 + armA, 3, 9, C_SHIRT);
+            px(10, -12 + armB, 6, 13, C_OUT);
+            px(11, -10 + armB, 3, 9, C_SHIRT);
+            px(-8, 1 + legA, 6, 11, C_PANTS);
+            px(2, 1 + legB, 6, 11, C_PANTS);
+            px(-9, 11 + legA, 8, 5, C_SHOE);
+            px(1, 11 + legB, 8, 5, C_SHOE);
+          }
+        }
+
+        ctx.restore();
+      }
+
+      function drawCar(car) {
+        const x = Math.round(car.x);
+        const y = Math.round(car.y);
+        const w = car.w;
+        const h = car.h;
+        const colors = {
+          yellow: { body: "#ffd400", roof: "#ffe96a", stripe: "#ff9f00" },
+          white: { body: "#eef2f7", roof: "#ffffff", stripe: "#b8c4d8" },
+          red: { body: "#e53935", roof: "#ff7b72", stripe: "#a31212" },
+          blue: { body: "#2f7df6", roof: "#7fb0ff", stripe: "#1248a8" }
+        };
+        const c = colors[car.type] || colors.yellow;
+
+        px(x, y + 10, w, h - 10, "#12151d");
+        px(x + 6, y + 2, w - 12, h - 8, c.body);
+        px(x + 18, y - 10, w - 40, 18, c.roof);
+        px(x + 22, y - 6, w - 48, 10, "#9fd7ff");
+        px(x + 10, y + 14, w - 20, 5, c.stripe);
+
+        px(x + 8, y + h - 8, 20, 12, "#1a1a1a");
+        px(x + w - 28, y + h - 8, 20, 12, "#1a1a1a");
+        px(x + 12, y + h - 4, 12, 6, "#8d8d8d");
+        px(x + w - 24, y + h - 4, 12, 6, "#8d8d8d");
+
+        px(x + 2, y + 16, 8, 8, "#fff7a8");
+        px(x + w - 10, y + 18, 8, 8, "#ff5a5a");
+      }
+
+      function makeCar() {
+        const type = CAR_TYPES[Math.floor(Math.random() * CAR_TYPES.length)];
+        const speed = 320 + Math.random() * 140 + Math.min(220, state.timeElapsed * 8);
+        return {
+          x: viewWidth + 80,
+          y: GROUND_Y - 34,
+          w: 92,
+          h: 42,
+          speed: speed,
+          type: type,
+          passed: false,
+          honked: false
+        };
+      }
+
+      function resetPlayer() {
+        state.player.x = 155;
+        state.player.y = GROUND_Y;
+        state.player.vy = 0;
+        state.player.grounded = true;
+        state.player.crouching = false;
+        state.player.sprinting = false;
+        state.player.invulnTimer = 0;
+        state.player.stepTimer = 0;
+        state.player.stepFrame = 0;
+      }
+
+      function resetGame(full) {
+        state.bgScroll = 0;
+        state.score = 0;
+        state.timeElapsed = 0;
+        state.carsAvoided = 0;
+        state.lives = 3;
+        state.cars = [];
+        state.spawnTimer = 1.0;
+        state.particles = [];
+        state.shakeTimer = 0;
+        resetPlayer();
+        if (full) {
+          state.phase = "TITLE";
+          state.phaseTimer = 0;
+        }
+      }
+
+      function startRun() {
+        resetGame(false);
+        state.phase = "PLAYING";
+        refreshDeviceUI();
+        playSfx("menu");
+      }
+
+      function spawnHitParticles(x, y) {
+        for (let i = 0; i < 12; i++) {
+          state.particles.push({
+            x: x,
+            y: y,
+            vx: (Math.random() - 0.5) * 220,
+            vy: -Math.random() * 220 - 40,
+            life: 0.5 + Math.random() * 0.3,
+            color: i % 2 === 0 ? "#ffea00" : "#ff6b6b"
+          });
+        }
+      }
+
+      function playerRect() {
+        const p = state.player;
+        const crouchOffset = p.crouching && p.grounded ? 18 : 0;
+        return {
+          x: p.x - 18,
+          y: p.y - 72 + crouchOffset,
+          w: 36,
+          h: 72 - crouchOffset
+        };
+      }
+
+      function rectsOverlap(a, b) {
+        return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+      }
+
+      function jump() {
+        if (state.phase === "TITLE" || state.phase === "GAMEOVER" || state.phase === "WIN") {
+          startRun();
+          return;
+        }
+        const p = state.player;
+        if (p.grounded) {
+          p.vy = -760;
+          p.grounded = false;
+          p.crouching = false;
+          playSfx("jump");
+        }
+      }
+
+      function setCrouch(v) {
+        state.player.crouching = v && state.player.grounded;
+      }
+
+      const input = {
+        left: false,
+        right: false,
+        jumpQueued: false
+      };
+
+      function handleJumpPress() {
+        if (state.phase !== "PLAYING") {
+          startRun();
+        } else {
+          jump();
+        }
+      }
+
+      function update(dt) {
+        state.blinkTimer += dt;
+
+        if (state.phase === "STUDIO") {
+          state.phaseTimer += dt;
+          if (state.phaseTimer > 1.8) {
+            state.phase = "TITLE";
+            state.phaseTimer = 0;
+            refreshDeviceUI();
+          }
+          return;
+        }
+
+        if (state.phase === "TITLE" || state.phase === "GAMEOVER" || state.phase === "WIN") {
+          if (input.jumpQueued) {
+            input.jumpQueued = false;
+            startRun();
+          }
+          return;
+        }
+
+        if (state.phase !== "PLAYING") return;
+
+        state.timeElapsed += dt;
+        state.bgScroll += dt * (state.player.sprinting ? 320 : 180);
+
+        const p = state.player;
+        p.invulnTimer = Math.max(0, p.invulnTimer - dt);
+        state.shakeTimer = Math.max(0, state.shakeTimer - dt);
+
+        // horizontal movement
+        const moveSpeed = p.sprinting ? 260 : 170;
+        let dir = 0;
+        if (input.left) dir -= 1;
+        if (input.right) dir += 1;
+        if (dir === 0 && state.autoRun) dir = 0.35; // gentle forward drift
+
+        p.x += dir * moveSpeed * dt;
+        p.x = Math.max(60, Math.min(LOGICAL_WIDTH - 120, p.x));
+
+        // jump / gravity
+        if (input.jumpQueued) {
+          input.jumpQueued = false;
+          jump();
+        }
+
+        p.vy += 1850 * dt;
+        p.y += p.vy * dt;
+        if (p.y >= GROUND_Y) {
+          p.y = GROUND_Y;
+          p.vy = 0;
+          if (!p.grounded) {
+            p.grounded = true;
+          } else {
+            p.grounded = true;
+          }
+        } else {
+          p.grounded = false;
+        }
+
+        // step anim
+        const moving = Math.abs(dir) > 0.01 || !p.grounded ? true : state.autoRun;
+        if (moving && p.grounded) {
+          p.stepTimer += dt * (p.sprinting ? 12 : 8);
+          if (p.stepTimer >= 1) {
+            p.stepTimer = 0;
+            p.stepFrame = (p.stepFrame + 1) % 2;
+          }
+        } else if (!p.grounded) {
+          p.stepFrame = 0;
+        }
+
+        // spawn cars
+        state.spawnTimer -= dt;
+        if (state.spawnTimer <= 0) {
+          state.cars.push(makeCar());
+          const difficulty = Math.max(0.55, 1.35 - state.timeElapsed * 0.02);
+          state.spawnTimer = difficulty + Math.random() * 0.5;
+        }
+
+        // update cars
+        const pr = playerRect();
+        for (let i = state.cars.length - 1; i >= 0; i--) {
+          const car = state.cars[i];
+          car.x -= car.speed * dt;
+
+          if (!car.honked && car.x < p.x + 280) {
+            car.honked = true;
+            if (Math.random() < 0.35) playSfx("honk");
+          }
+
+          const carRect = { x: car.x + 6, y: car.y - 8, w: car.w - 12, h: car.h + 8 };
+          if (!car.passed && car.x + car.w < pr.x) {
+            car.passed = true;
+            state.carsAvoided += 1;
+            state.score += 100;
+            playSfx("avoid");
+          }
+
+          if (p.invulnTimer <= 0 && rectsOverlap(pr, carRect)) {
+            state.lives -= 1;
+            p.invulnTimer = 1.2;
+            state.shakeTimer = 0.25;
+            spawnHitParticles(p.x, p.y - 30);
+            playSfx("hit");
+            // knock player back a bit
+            p.x = Math.max(60, p.x - 40);
+            p.vy = -320;
+            p.grounded = false;
+            if (state.lives <= 0) {
+              state.phase = "GAMEOVER";
+              refreshDeviceUI();
+            }
+          }
+
+          if (car.x + car.w < -120) {
+            state.cars.splice(i, 1);
+          }
+        }
+
+        // particles
+        for (let i = state.particles.length - 1; i >= 0; i--) {
+          const part = state.particles[i];
+          part.life -= dt;
+          part.x += part.vx * dt;
+          part.y += part.vy * dt;
+          part.vy += 700 * dt;
+          if (part.life <= 0) state.particles.splice(i, 1);
+        }
+
+        // win condition
+        if (state.carsAvoided >= state.goalCars) {
+          state.phase = "WIN";
+          state.score += Math.max(0, Math.floor((60 - state.timeElapsed) * 10));
+          refreshDeviceUI();
+        }
+
+        // score over time
+        state.score += dt * 8;
+      }
+
+      function drawBackground() {
+        // sky
+        const g = ctx.createLinearGradient(0, 0, 0, LOGICAL_HEIGHT);
+        g.addColorStop(0, "#1a2452");
+        g.addColorStop(0.55, "#4d6fb0");
+        g.addColorStop(1, "#7e8fb5");
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+        // stars / clouds
+        for (let i = 0; i < 30; i++) {
+          const sx = (i * 97) % LOGICAL_WIDTH;
+          const sy = (i * 53) % 160;
+          px(sx, sy + 10, 2, 2, "rgba(255,255,255,0.6)");
+        }
+        for (let i = 0; i < 6; i++) {
+          const cx = ((i * 210) - (state.bgScroll * 0.2 % 1260) + 1260) % 1260 - 150;
+          px(cx, 70 + (i % 2) * 24, 90, 16, "rgba(255,255,255,0.18)");
+          px(cx + 16, 58 + (i % 2) * 24, 50, 16, "rgba(255,255,255,0.18)");
+        }
+
+        // distant buildings
+        const farOffset = -(state.bgScroll * 0.35 % 240);
+        for (let i = -1; i < 7; i++) {
+          const bx = i * 180 + farOffset;
+          px(bx, 170, 130, 180, "#1a2238");
+          for (let wy = 185; wy < 330; wy += 28) {
+            for (let wx = bx + 12; wx < bx + 118; wx += 28) {
+              px(wx, wy, 10, 14, ((wx + wy) % 56 === 0) ? "#ffe27a" : "#32466f");
+            }
+          }
+        }
+
+        // road
+        px(0, GROUND_Y, LOGICAL_WIDTH, LOGICAL_HEIGHT - GROUND_Y, "#3a3f4a");
+        px(0, GROUND_Y, LOGICAL_WIDTH, 8, "#6b7283");
+        px(0, GROUND_Y + 70, LOGICAL_WIDTH, 10, "#2d323c");
+
+        // lane marks
+        const dashOffset = -(state.bgScroll % 120);
+        for (let x = dashOffset; x < LOGICAL_WIDTH + 120; x += 120) {
+          px(x, GROUND_Y + 48, 60, 8, "#f3d34a");
+        }
+
+        // sidewalk
+        px(0, GROUND_Y - 16, LOGICAL_WIDTH, 16, "#7a808d");
+        for (let x = -(state.bgScroll * 0.6 % 80); x < LOGICAL_WIDTH + 80; x += 80) {
+          px(x + 2, GROUND_Y - 14, 76, 12, "#9aa1af");
+        }
+      }
+
+      function drawHUD() {
+        drawPixelText("PULLBEN THE HUMAN", 24, 18, { size: 24, color: "#ffea00", outline: "#000", outlineWidth: 4, shadowY: 3, shadowColor: "#2a2100" });
+        drawPixelText("DEMO: ESQUIVA AUTOS", 24, 48, { size: 12, color: "#ffffff", outline: "#000", outlineWidth: 3 });
+
+        drawPixelText("PUNTOS: " + Math.floor(state.score), 24, 78, { size: 14, color: "#ffffff", outline: "#000", outlineWidth: 3 });
+        drawPixelText("AUTOS: " + state.carsAvoided + "/" + state.goalCars, 24, 100, { size: 14, color: "#7dff8a", outline: "#000", outlineWidth: 3 });
+
+        const hearts = "❤".repeat(Math.max(0, state.lives)) + "·".repeat(Math.max(0, 3 - state.lives));
+        drawPixelText("VIDAS: " + hearts, 24, 122, { size: 14, color: "#ff7b7b", outline: "#000", outlineWidth: 3 });
+      }
+
+      function drawCenterMessage(title, subtitle, prompt) {
+        px(120, 130, LOGICAL_WIDTH - 240, 250, "rgba(0,0,0,0.55)");
+        px(128, 138, LOGICAL_WIDTH - 256, 234, "rgba(10,14,24,0.35)");
+        drawPixelText(title, LOGICAL_WIDTH / 2, 170, { size: 42, color: "#ffea00", outline: "#000", outlineWidth: 5, align: "center", shadowY: 4, shadowColor: "#2a2100" });
+        drawPixelText(subtitle, LOGICAL_WIDTH / 2, 235, { size: 16, color: "#ffffff", outline: "#000", outlineWidth: 3, align: "center" });
+        if (Math.floor(state.blinkTimer * 2) % 2 === 0) {
+          drawPixelText(prompt, LOGICAL_WIDTH / 2, 305, { size: 14, color: "#7dff8a", outline: "#000", outlineWidth: 3, align: "center" });
+        }
+      }
+
+      function render() {
+        ctx.save();
+        ctx.setTransform(dprScale, 0, 0, dprScale, 0, 0);
+        ctx.clearRect(0, 0, viewWidth, viewHeight);
+
+        // letterbox background
+        ctx.fillStyle = "#000";
+        ctx.fillRect(0, 0, viewWidth, viewHeight);
+
+        let shakeX = 0;
+        let shakeY = 0;
+        if (state.shakeTimer > 0) {
+          shakeX = (Math.random() - 0.5) * 8;
+          shakeY = (Math.random() - 0.5) * 6;
+        }
+
+        ctx.translate(offsetX + shakeX, offsetY + shakeY);
+        ctx.scale(renderScale, renderScale);
+
+        // clip to logical area
+        ctx.beginPath();
+        ctx.rect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+        ctx.clip();
+
+        if (state.phase === "STUDIO") {
+          ctx.fillStyle = "#f4f1ea";
+          ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+          drawPixelText("PULLBEN", LOGICAL_WIDTH / 2, 120, { size: 72, color: "#111111", outline: "rgba(0,0,0,0)", outlineWidth: 0, align: "center" });
+          drawPixelText("STUDIOS", LOGICAL_WIDTH / 2, 205, { size: 28, color: "#333333", outline: "rgba(0,0,0,0)", outlineWidth: 0, align: "center" });
+          // simple loading bar
+          px(300, 340, 360, 14, "#d7d2c8");
+          const t = Math.min(1, state.phaseTimer / 1.6);
+          px(300, 340, Math.floor(360 * t), 14, "#111111");
+          ctx.restore();
+          return;
+        }
+
+        drawBackground();
+
+        // cars behind player
+        for (const car of state.cars) {
+          drawCar(car);
+        }
+
+        // player
+        const p = state.player;
+        const blink = p.invulnTimer > 0 && Math.floor(p.invulnTimer * 20) % 2 === 0;
+        if (!blink) {
+          let pose = "run";
+          if (!p.grounded) pose = "jump";
+          drawPullbenSprite(p.x, p.y, pose, p.stepFrame, 3, p.crouching);
+        }
+
+        // particles
+        for (const part of state.particles) {
+          ctx.globalAlpha = Math.max(0, Math.min(1, part.life * 2));
+          px(part.x, part.y, 4, 4, part.color);
+          ctx.globalAlpha = 1;
+        }
+
+        drawHUD();
+
+        if (state.phase === "TITLE") {
+          drawPullbenPortrait(LOGICAL_WIDTH / 2, 150, 1.1);
+          drawCenterMessage("PULLBEN THE HUMAN", "Esquiva los autos y sobrevive a la calle.", isMobileUI ? "TOCA SALTAR PARA EMPEZAR" : "PULSA ESPACIO O W PARA EMPEZAR");
+          drawPixelText("Meta: esquiva " + state.goalCars + " autos", LOGICAL_WIDTH / 2, 350, { size: 12, color: "#ffffff", outline: "#000", outlineWidth: 3, align: "center" });
+        } else if (state.phase === "GAMEOVER") {
+          drawCenterMessage("GAME OVER", "Pullben fue atropellado... pero puede intentarlo otra vez.", isMobileUI ? "TOCA PARA REINTENTAR" : "PULSA ESPACIO PARA REINTENTAR");
+          drawPixelText("Puntaje final: " + Math.floor(state.score), LOGICAL_WIDTH / 2, 350, { size: 14, color: "#ffffff", outline: "#000", outlineWidth: 3, align: "center" });
+        } else if (state.phase === "WIN") {
+          drawCenterMessage("¡LO LOGRASTE!", "Pullben cruzo la calle como un campeon.", isMobileUI ? "TOCA PARA JUGAR OTRA VEZ" : "PULSA ESPACIO PARA JUGAR OTRA VEZ");
+          drawPixelText("Puntaje final: " + Math.floor(state.score), LOGICAL_WIDTH / 2, 350, { size: 14, color: "#ffffff", outline: "#000", outlineWidth: 3, align: "center" });
+        }
+
+        ctx.restore();
+      }
+
+      // Input
+      const keyMap = {
+        "ArrowLeft": "left",
+        "KeyA": "left",
+        "ArrowRight": "right",
+        "KeyD": "right",
+        "ArrowUp": "jump",
+        "KeyW": "jump",
+        "Space": "jump",
+        "ShiftLeft": "sprint",
+        "ShiftRight": "sprint",
+        "ArrowDown": "down",
+        "KeyS": "down"
+      };
+
+      function setKeyCap(id, pressed) {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle("pressed", pressed);
+      }
+
+      window.addEventListener("keydown", (e) => {
+        const action = keyMap[e.code];
+        if (!action) return;
+        if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) {
+          e.preventDefault();
+        }
+        if (action === "left") { input.left = true; setKeyCap("cap-a", true); }
+        if (action === "right") { input.right = true; setKeyCap("cap-d", true); }
+        if (action === "jump") { input.jumpQueued = true; setKeyCap("cap-w", true); setKeyCap("cap-space", true); }
+        if (action === "sprint") { state.player.sprinting = true; setKeyCap("cap-shift", true); }
+        if (action === "down") { setCrouch(true); setKeyCap("cap-s", true); }
+      });
+
+      window.addEventListener("keyup", (e) => {
+        const action = keyMap[e.code];
+        if (!action) return;
+        if (action === "left") { input.left = false; setKeyCap("cap-a", false); }
+        if (action === "right") { input.right = false; setKeyCap("cap-d", false); }
+        if (action === "jump") { setKeyCap("cap-w", false); setKeyCap("cap-space", false); }
+        if (action === "sprint") { state.player.sprinting = false; setKeyCap("cap-shift", false); }
+        if (action === "down") { setCrouch(false); setKeyCap("cap-s", false); }
+      });
+
+      // Touch / mouse buttons
+      function bindHoldButton(btn, onDown, onUp) {
+        if (!btn) return;
+        const down = (e) => { e.preventDefault(); onDown(); };
+        const up = (e) => { e.preventDefault(); onUp(); };
+        btn.addEventListener("pointerdown", down);
+        btn.addEventListener("pointerup", up);
+        btn.addEventListener("pointerleave", up);
+        btn.addEventListener("pointercancel", up);
+      }
+
+      bindHoldButton(document.getElementById("btn-left"), () => { input.left = true; }, () => { input.left = false; });
+      bindHoldButton(document.getElementById("btn-right"), () => { input.right = true; }, () => { input.right = false; });
+
+      const btnJump = document.getElementById("btn-jump");
+      if (btnJump) {
+        btnJump.addEventListener("pointerdown", (e) => { e.preventDefault(); handleJumpPress(); });
+      }
+
+      // Also allow tapping canvas to start/jump on mobile
+      canvas.addEventListener("pointerdown", (e) => {
+        if (state.phase !== "PLAYING") {
+          e.preventDefault();
+          startRun();
+        }
+      });
+
+      const btnAutorun = document.getElementById("btn-autorun");
+      if (btnAutorun) {
+        btnAutorun.addEventListener("click", (e) => {
+          e.preventDefault();
+          state.autoRun = !state.autoRun;
+          btnAutorun.classList.toggle("on", state.autoRun);
+          btnAutorun.textContent = state.autoRun ? "AUTO: ON" : "AUTO: OFF";
+        });
+      }
+
+      const btnSound = document.getElementById("btn-sound");
+      if (btnSound) {
+        btnSound.addEventListener("click", (e) => {
+          e.preventDefault();
+          soundEnabled = !soundEnabled;
+          btnSound.textContent = soundEnabled ? "SFX: ON" : "SFX: OFF";
+          if (soundEnabled) playSfx("menu");
+        });
+      }
+
+      const btnRestart = document.getElementById("btn-restart");
+      if (btnRestart) {
+        btnRestart.addEventListener("click", (e) => {
+          e.preventDefault();
+          startRun();
+        });
+      }
+
+      if (btnPlatform) {
+        btnPlatform.addEventListener("click", (e) => {
+          e.preventDefault();
+          if (deviceMode === "AUTO") deviceMode = "PC";
+          else if (deviceMode === "PC") deviceMode = "CELU";
+          else deviceMode = "AUTO";
+          refreshDeviceUI();
+        });
+      }
+
+      window.addEventListener("resize", refreshDeviceUI);
+      window.addEventListener("orientationchange", () => setTimeout(refreshDeviceUI, 130));
+
+      // Main loop
+      let lastTime = 0;
+      function loop(ts) {
+        const dt = Math.min(0.05, (ts - lastTime) / 1000 || 0.016);
+        lastTime = ts;
+        update(dt);
+        render();
+        requestAnimationFrame(loop);
+      }
+
+      // Init
+      resetGame(true);
+      state.phase = "STUDIO";
+      state.phaseTimer = 0;
+      refreshDeviceUI();
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
